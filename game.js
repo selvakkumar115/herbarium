@@ -231,6 +231,7 @@ function loadLevel(levelNum) {
   gameState.levelComplete = false;
   gameState.levelFailed = false;
   gameState.isPaused = false;
+  gameState.contaminationHits = 0;
   gameState.laserRails = [];
   gameState.selectedNodeId = null;
   gameState.selectedPositiveId = null;
@@ -687,6 +688,7 @@ function checkLevelCompletion() {
 }
 
 function handleCanvasClick(event) {
+  if (gameState.isPaused || gameState.levelComplete || gameState.levelFailed) return;
   const pos = getCanvasCoords(event);
   const hit = findNodeAt(pos.x, pos.y);
   if (!hit) {
