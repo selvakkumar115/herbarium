@@ -47,9 +47,53 @@ body {
   border-bottom: 2px solid var(--border-brass);
   border-radius: 8px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+#hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background-color: rgba(10, 19, 14, 0.78);
+  border: 1px solid var(--border-iron);
+  border-radius: 5px;
+  font-size: 0.82rem;
+}
+
+.hud-label {
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+}
+
+.hud-value {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.hud-value.status-clear {
+  color: var(--accent-emerald);
+}
+
+.hud-value.status-risk {
+  color: var(--accent-gold);
+}
+
+.hud-value.status-alert {
+  color: #e86f52;
 }
 
 #game-header h1 {

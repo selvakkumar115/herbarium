@@ -32,6 +32,8 @@ const gameState = {
   },
   currentLevel: 1,
   unlockedLevel: 1,
+  score: 0,
+  contaminationHits: 0,
   requiredRails: 3,
   alignmentTolerance: 0.14,
   levelTimer: null,
@@ -633,6 +635,7 @@ function createLaserRail() {
 
   for (const spore of gameState.spores) {
     if (segmentHitsCircle(positive.x, positive.y, negative.x, negative.y, spore.x, spore.y, spore.radius)) {
+      gameState.contaminationHits += 1;
       showFeedback("Spore contamination! Wait for spore cloud to drift clear.", "#b86bff", 2.2);
       return false;
     }
@@ -652,6 +655,7 @@ function createLaserRail() {
   gameState.selectedPositiveId = null;
   gameState.selectedNegativeId = null;
   gameState.selectedNodeId = null;
+  gameState.score += 100 * gameState.currentLevel;
   syncNodeSelectionFlags();
   updateTheodoliteAlignment();
   checkLevelCompletion();
@@ -664,6 +668,9 @@ function createLaserRail() {
 function checkLevelCompletion() {
   if (gameState.laserRails.length >= gameState.requiredRails) {
     gameState.levelComplete = true;
+    if (gameState.levelTimer !== null) {
+      gameState.score += Math.ceil(gameState.levelTimer) * 10;
+    }
     const nextLevel = gameState.currentLevel + 1;
     if (LEVELS[nextLevel] && gameState.unlockedLevel < nextLevel) {
       gameState.unlockedLevel = nextLevel;
@@ -1019,6 +1026,40 @@ function render() {
   drawLevelCompleteOverlay();
 }
 
+function updateHUD() {
+  const levelEl = document.getElementById("hud-level");
+  const scoreEl = document.getElementById("hud-score");
+  const timerEl = document.getElementById("hud-timer");
+  const connEl = document.getElementById("hud-connections");
+  const contEl = document.getElementById("hud-contamination");
+
+  if (levelEl) levelEl.textContent = `${gameState.currentLevel} / 5`;
+  if (scoreEl) scoreEl.textContent = String(gameState.score);
+  if (timerEl) {
+    timerEl.textContent =
+      gameState.levelTimer !== null ? `${Math.ceil(gameState.levelTimer)}s` : "∞";
+  }
+  if (connEl) {
+    connEl.textContent = `${gameState.laserRails.length} / ${gameState.requiredRails}`;
+  }
+  if (contEl) {
+    contEl.classList.remove("status-clear", "status-risk", "status-alert");
+    if (gameState.levelFailed) {
+      contEl.textContent = "OVERWHELMED";
+      contEl.classList.add("status-alert");
+    } else if (gameState.spores.length > 0) {
+      contEl.textContent =
+        gameState.contaminationHits > 0
+          ? `RISK (${gameState.contaminationHits})`
+          : "ACTIVE";
+      contEl.classList.add(gameState.contaminationHits > 0 ? "status-alert" : "status-risk");
+    } else {
+      contEl.textContent = "CLEAR";
+      contEl.classList.add("status-clear");
+    }
+  }
+}
+
 function gameLoop(timestamp) {
   if (!gameState.lastTimestamp) {
     gameState.lastTimestamp = timestamp;
@@ -1028,6 +1069,7 @@ function gameLoop(timestamp) {
   gameState.lastTimestamp = timestamp;
 
   update(dt);
+  updateHUD();
   render();
 
   gameState.animationFrameId = window.requestAnimationFrame(gameLoop);
