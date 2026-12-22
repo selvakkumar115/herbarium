@@ -1,3 +1,16 @@
+:root {
+  --bg-deep: #08100b;
+  --bg-conservatory: #0e1a13;
+  --bg-panel: #13231a;
+  --border-brass: #9b824a;
+  --border-iron: #283f31;
+  --text-primary: #e4efe6;
+  --text-muted: #8ea995;
+  --accent-emerald: #4cc38a;
+  --accent-gold: #d4b46a;
+  --shadow-glass: rgba(0, 0, 0, 0.72);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -5,28 +18,100 @@
 }
 
 body {
-  background-color: #0b110d;
-  color: #e2ece4;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(44, 90, 62, 0.25), transparent 60%),
+    linear-gradient(180deg, #0b1610 0%, var(--bg-deep) 100%);
+  color: var(--text-primary);
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
-  overflow: hidden;
+  padding: 16px;
+}
+
+#app {
+  width: 100%;
+  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+#game-header {
+  width: 100%;
+  padding: 10px 18px;
+  background: linear-gradient(180deg, rgba(24, 44, 32, 0.92), rgba(15, 29, 21, 0.92));
+  border: 1px solid var(--border-iron);
+  border-bottom: 2px solid var(--border-brass);
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+#game-header h1 {
+  font-size: clamp(1.05rem, 2.2vw, 1.45rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 #game-container {
   position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border: 2px solid #2a3d31;
-  border-radius: 6px;
-  background-color: #070b08;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 960 / 640;
+  background-color: var(--bg-conservatory);
+  border: 2px solid var(--border-iron);
+  outline: 1px solid rgba(155, 130, 74, 0.35);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow:
+    0 18px 42px var(--shadow-glass),
+    inset 0 0 36px rgba(10, 22, 15, 0.85);
 }
 
 #game-canvas {
   display: block;
-  background-color: #0f1712;
+  width: 100%;
+  height: 100%;
+  background-color: #0d1812;
+}
+
+#game-footer {
+  width: 100%;
+  padding: 8px 14px;
+  background-color: rgba(14, 26, 19, 0.82);
+  border: 1px solid var(--border-iron);
+  border-radius: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 640px) {
+  body {
+    padding: 8px;
+  }
+
+  #app {
+    gap: 8px;
+  }
+
+  #game-header {
+    padding: 8px 12px;
+  }
+
+  #game-footer {
+    font-size: 0.75rem;
+    padding: 6px 10px;
+  }
 }
