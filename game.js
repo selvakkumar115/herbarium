@@ -39,6 +39,7 @@ const gameState = {
   levelTimer: null,
   levelComplete: false,
   levelFailed: false,
+  isPaused: false,
   spores: []
 };
 
@@ -229,6 +230,7 @@ function loadLevel(levelNum) {
   gameState.levelTimer = cfg.timeLimit;
   gameState.levelComplete = false;
   gameState.levelFailed = false;
+  gameState.isPaused = false;
   gameState.laserRails = [];
   gameState.selectedNodeId = null;
   gameState.selectedPositiveId = null;
@@ -258,6 +260,8 @@ function updateSpores(dt) {
 }
 
 function update(dt) {
+  if (gameState.isPaused) return;
+
   gameState.elapsedTime += dt;
   if (gameState.feedback.timer > 0) {
     gameState.feedback.timer = Math.max(0, gameState.feedback.timer - dt);
@@ -604,7 +608,7 @@ function segmentHitsCircle(x1, y1, x2, y2, cx, cy, r) {
 }
 
 function createLaserRail() {
-  if (gameState.levelComplete || gameState.levelFailed) return false;
+  if (gameState.isPaused || gameState.levelComplete || gameState.levelFailed) return false;
   if (!hasValidChargePair()) {
     showFeedback("Select one + and one − node to form a rail.", "#d4b46a", 1.8);
     return false;
@@ -924,17 +928,44 @@ function drawBeginnerInstructions() {
 }
 
 function drawLevelCompleteOverlay() {
+  if (gameState.isPaused && !gameState.levelComplete && !gameState.levelFailed) {
+    ctx.save();
+    ctx.fillStyle = "rgba(7, 14, 10, 0.72)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    ctx.fillStyle = "#13231a";
+    ctx.strokeStyle = "#d4b46a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(LOGICAL_WIDTH / 2 - 200, LOGICAL_HEIGHT / 2 - 65, 400, 130, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#d4b46a";
+    ctx.font = "bold 24px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Paused", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 18);
+
+    ctx.fillStyle = "#b8cfc0";
+    ctx.font = "14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Press P or ESC to resume  •  R to restart", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 18);
+    ctx.restore();
+    return;
+  }
+
   if (!gameState.levelComplete && !gameState.levelFailed) return;
 
+  const isChampionshipWin = gameState.levelComplete && gameState.currentLevel === 5;
+
   ctx.save();
-  ctx.fillStyle = "rgba(7, 14, 10, 0.68)";
+  ctx.fillStyle = "rgba(7, 14, 10, 0.72)";
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   ctx.fillStyle = "#13231a";
   ctx.strokeStyle = gameState.levelFailed ? "#e86f52" : "#4cc38a";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(LOGICAL_WIDTH / 2 - 220, LOGICAL_HEIGHT / 2 - 75, 440, 150, 10);
+  ctx.roundRect(LOGICAL_WIDTH / 2 - 230, LOGICAL_HEIGHT / 2 - 85, 460, 170, 10);
   ctx.fill();
   ctx.stroke();
 
@@ -943,22 +974,28 @@ function drawLevelCompleteOverlay() {
   ctx.textAlign = "center";
   ctx.fillText(
     gameState.levelFailed
-      ? `Level ${gameState.currentLevel} Failed`
-      : `Level ${gameState.currentLevel} Complete!`,
+      ? `Game Over — Level ${gameState.currentLevel}`
+      : isChampionshipWin
+        ? "Grand Herbarium Victory!"
+        : `Level ${gameState.currentLevel} Complete!`,
     LOGICAL_WIDTH / 2,
-    LOGICAL_HEIGHT / 2 - 24
+    LOGICAL_HEIGHT / 2 - 34
   );
 
+  ctx.fillStyle = "#e4efe6";
+  ctx.font = "600 15px 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText(`Score: ${gameState.score}`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 2);
+
   ctx.fillStyle = "#b8cfc0";
-  ctx.font = "14px 'Segoe UI', system-ui, sans-serif";
+  ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
   ctx.fillText(
     gameState.levelFailed
-      ? "Countdown expired! Press R to retry."
-      : LEVELS[gameState.currentLevel + 1]
-        ? "Press N for Next Level or R to replay."
-        : `All ${gameState.requiredRails} laser rails aligned!`,
+      ? "Countdown expired! Press R for instant restart."
+      : isChampionshipWin
+        ? "All 5 conservatory levels mastered! Press R to replay or 1 for Level 1."
+        : "Press N for Next Level or R to replay.",
     LOGICAL_WIDTH / 2,
-    LOGICAL_HEIGHT / 2 + 16
+    LOGICAL_HEIGHT / 2 + 36
   );
   ctx.restore();
 }
@@ -1091,6 +1128,10 @@ function init() {
     } else if (event.key === "n" || event.key === "N") {
       if (gameState.levelComplete && LEVELS[gameState.currentLevel + 1]) {
         loadLevel(gameState.currentLevel + 1);
+      }
+    } else if (event.key === "p" || event.key === "P" || event.code === "Escape") {
+      if (!gameState.levelComplete && !gameState.levelFailed) {
+        gameState.isPaused = !gameState.isPaused;
       }
     } else if (event.key === "r" || event.key === "R") {
       loadLevel(gameState.currentLevel);
