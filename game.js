@@ -29,7 +29,10 @@ const gameState = {
     text: "",
     color: "#e86f52",
     timer: 0
-  }
+  },
+  currentLevel: 1,
+  requiredRails: 3,
+  levelComplete: false
 };
 
 const chargedNodes = [
@@ -453,8 +456,18 @@ function createLaserRail() {
   gameState.selectedNodeId = null;
   syncNodeSelectionFlags();
   updateTheodoliteAlignment();
-  showFeedback("Laser rail established!", "#4cc38a", 1.4);
+  checkLevelCompletion();
+  if (!gameState.levelComplete) {
+    showFeedback("Laser rail established!", "#4cc38a", 1.4);
+  }
   return true;
+}
+
+function checkLevelCompletion() {
+  if (gameState.laserRails.length >= gameState.requiredRails) {
+    gameState.levelComplete = true;
+    showFeedback("Level 1 Complete!", "#4cc38a", 3.0);
+  }
 }
 
 function handleCanvasClick(event) {
@@ -639,6 +652,67 @@ function drawFeedbackBanner() {
   ctx.restore();
 }
 
+function drawBeginnerInstructions() {
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 19, 14, 0.86)";
+  ctx.strokeStyle = "#283f31";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(14, LOGICAL_HEIGHT - 42, LOGICAL_WIDTH - 28, 28, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#b8cfc0";
+  ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    "Level 1: 1) Click a (+) & (−) node   2) Aim theodolite until ALIGNED   3) Click empty space or press SPACE to build rail",
+    26,
+    LOGICAL_HEIGHT - 28
+  );
+
+  ctx.fillStyle = "#d4b46a";
+  ctx.textAlign = "right";
+  ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText(
+    `Rails: ${gameState.laserRails.length} / ${gameState.requiredRails}`,
+    LOGICAL_WIDTH - 26,
+    LOGICAL_HEIGHT - 28
+  );
+  ctx.restore();
+}
+
+function drawLevelCompleteOverlay() {
+  if (!gameState.levelComplete) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(7, 14, 10, 0.65)";
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  ctx.fillStyle = "#13231a";
+  ctx.strokeStyle = "#4cc38a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(LOGICAL_WIDTH / 2 - 210, LOGICAL_HEIGHT / 2 - 70, 420, 140, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#d4b46a";
+  ctx.font = "bold 24px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Level 1 Complete!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 20);
+
+  ctx.fillStyle = "#b8cfc0";
+  ctx.font = "14px 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText(
+    `All ${gameState.requiredRails} laser rails aligned without hazards.`,
+    LOGICAL_WIDTH / 2,
+    LOGICAL_HEIGHT / 2 + 16
+  );
+  ctx.restore();
+}
+
 function render() {
   if (!ctx) return;
 
@@ -655,7 +729,9 @@ function render() {
   drawChargePairStatus();
   drawChargedNodes();
   drawTheodolite();
+  drawBeginnerInstructions();
   drawFeedbackBanner();
+  drawLevelCompleteOverlay();
 }
 
 function gameLoop(timestamp) {
