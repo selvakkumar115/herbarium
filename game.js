@@ -23,7 +23,8 @@ const gameState = {
     aimX: 480,
     aimY: 320,
     aligned: false
-  }
+  },
+  laserRails: []
 };
 
 const chargedNodes = [
@@ -371,10 +372,41 @@ function syncNodeSelectionFlags() {
   }
 }
 
+function createLaserRail() {
+  if (!hasValidChargePair() || !gameState.theodolite.aligned) return false;
+
+  const { positive, negative } = getSelectedNodes();
+  const exists = gameState.laserRails.some(
+    (r) => r.positiveId === positive.id && r.negativeId === negative.id
+  );
+  if (exists) return false;
+
+  gameState.laserRails.push({
+    id: `rail-${gameState.laserRails.length + 1}`,
+    positiveId: positive.id,
+    negativeId: negative.id,
+    x1: positive.x,
+    y1: positive.y,
+    x2: negative.x,
+    y2: negative.y
+  });
+
+  // Clear selection so player can immediately select the next pair
+  gameState.selectedPositiveId = null;
+  gameState.selectedNegativeId = null;
+  gameState.selectedNodeId = null;
+  syncNodeSelectionFlags();
+  updateTheodoliteAlignment();
+  return true;
+}
+
 function handleCanvasClick(event) {
   const pos = getCanvasCoords(event);
   const hit = findNodeAt(pos.x, pos.y);
-  if (!hit) return;
+  if (!hit) {
+    createLaserRail();
+    return;
+  }
 
   if (hit.polarity === "positive") {
     gameState.selectedPositiveId =
@@ -482,6 +514,39 @@ function drawTheodolite() {
   ctx.restore();
 }
 
+function drawLaserRails() {
+  for (const rail of gameState.laserRails) {
+    ctx.save();
+
+    // Outer laser glow
+    ctx.strokeStyle = "rgba(76, 195, 138, 0.35)";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(rail.x1, rail.y1);
+    ctx.lineTo(rail.x2, rail.y2);
+    ctx.stroke();
+
+    // Mid laser beam
+    ctx.strokeStyle = "#4cc38a";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(rail.x1, rail.y1);
+    ctx.lineTo(rail.x2, rail.y2);
+    ctx.stroke();
+
+    // Crisp bright core
+    ctx.strokeStyle = "#d9fff0";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(rail.x1, rail.y1);
+    ctx.lineTo(rail.x2, rail.y2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
 function render() {
   if (!ctx) return;
 
@@ -494,6 +559,7 @@ function render() {
     drawPlant(plant);
   }
 
+  drawLaserRails();
   drawChargePairStatus();
   drawChargedNodes();
   drawTheodolite();
@@ -521,6 +587,13 @@ function init() {
   window.addEventListener("resize", setupCanvas);
   canvas.addEventListener("mousemove", handleCanvasMouseMove);
   canvas.addEventListener("click", handleCanvasClick);
+  window.addEventListener("keydown", (event) => {
+    if (event.code === "Space" || event.code === "Enter") {
+      if (createLaserRail()) {
+        event.preventDefault();
+      }
+    }
+  });
   gameState.animationFrameId = window.requestAnimationFrame(gameLoop);
 }
 
