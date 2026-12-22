@@ -102,6 +102,34 @@ const LEVELS = {
       { x: 640, y: 310, vx: 70, vy: -60, radius: 28 },
       { x: 800, y: 360, vx: -68, vy: -48, radius: 30 }
     ]
+  },
+  4: {
+    name: "Level 4: Canopy Overgrowth",
+    requiredRails: 6,
+    alignmentTolerance: 0.075,
+    timeLimit: 65,
+    instructions: "Level 4: Align 6 rails through dense, fast-moving spore clouds before time runs out!",
+    nodes: [
+      { id: "n4-1", x: 75, y: 475, radius: 15, polarity: "positive", selected: false },
+      { id: "n4-2", x: 160, y: 195, radius: 15, polarity: "negative", selected: false },
+      { id: "n4-3", x: 245, y: 440, radius: 15, polarity: "negative", selected: false },
+      { id: "n4-4", x: 335, y: 245, radius: 15, polarity: "positive", selected: false },
+      { id: "n4-5", x: 425, y: 465, radius: 15, polarity: "positive", selected: false },
+      { id: "n4-6", x: 485, y: 175, radius: 15, polarity: "negative", selected: false },
+      { id: "n4-7", x: 565, y: 395, radius: 15, polarity: "negative", selected: false },
+      { id: "n4-8", x: 645, y: 215, radius: 15, polarity: "positive", selected: false },
+      { id: "n4-9", x: 725, y: 455, radius: 15, polarity: "positive", selected: false },
+      { id: "n4-10", x: 795, y: 235, radius: 15, polarity: "negative", selected: false },
+      { id: "n4-11", x: 870, y: 415, radius: 15, polarity: "positive", selected: false },
+      { id: "n4-12", x: 905, y: 195, radius: 15, polarity: "negative", selected: false }
+    ],
+    spores: [
+      { x: 180, y: 320, vx: 105, vy: 62, radius: 30 },
+      { x: 360, y: 310, vx: -95, vy: 74, radius: 32 },
+      { x: 520, y: 270, vx: 98, vy: -68, radius: 30 },
+      { x: 690, y: 340, vx: -102, vy: -60, radius: 32 },
+      { x: 830, y: 290, vx: 88, vy: 75, radius: 28 }
+    ]
   }
 };
 
@@ -939,7 +967,7 @@ function init() {
       }
     } else if (event.key === "r" || event.key === "R") {
       loadLevel(gameState.currentLevel);
-    } else if (event.key === "1" || event.key === "2" || event.key === "3") {
+    } else if (event.key === "1" || event.key === "2" || event.key === "3" || event.key === "4") {
       loadLevel(Number(event.key));
     }
   });
