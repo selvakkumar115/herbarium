@@ -77,6 +77,31 @@ const LEVELS = {
       { x: 560, y: 260, vx: -55, vy: 42, radius: 32 },
       { x: 740, y: 350, vx: 48, vy: -36, radius: 26 }
     ]
+  },
+  3: {
+    name: "Level 3: Glasshouse Labyrinth",
+    requiredRails: 5,
+    alignmentTolerance: 0.085,
+    timeLimit: 70,
+    instructions: "Level 3: 5 non-crossing rails, tighter alignment & faster spore clouds!",
+    nodes: [
+      { id: "n3-1", x: 85, y: 470, radius: 16, polarity: "positive", selected: false },
+      { id: "n3-2", x: 185, y: 230, radius: 16, polarity: "negative", selected: false },
+      { id: "n3-3", x: 295, y: 440, radius: 16, polarity: "negative", selected: false },
+      { id: "n3-4", x: 390, y: 195, radius: 16, polarity: "positive", selected: false },
+      { id: "n3-5", x: 480, y: 365, radius: 16, polarity: "positive", selected: false },
+      { id: "n3-6", x: 575, y: 210, radius: 16, polarity: "negative", selected: false },
+      { id: "n3-7", x: 665, y: 425, radius: 16, polarity: "negative", selected: false },
+      { id: "n3-8", x: 760, y: 235, radius: 16, polarity: "positive", selected: false },
+      { id: "n3-9", x: 855, y: 450, radius: 16, polarity: "positive", selected: false },
+      { id: "n3-10", x: 890, y: 270, radius: 16, polarity: "negative", selected: false }
+    ],
+    spores: [
+      { x: 220, y: 330, vx: 82, vy: 45, radius: 30 },
+      { x: 440, y: 265, vx: -75, vy: 58, radius: 32 },
+      { x: 640, y: 310, vx: 70, vy: -60, radius: 28 },
+      { x: 800, y: 360, vx: -68, vy: -48, radius: 30 }
+    ]
   }
 };
 
@@ -914,7 +939,7 @@ function init() {
       }
     } else if (event.key === "r" || event.key === "R") {
       loadLevel(gameState.currentLevel);
-    } else if (event.key === "1" || event.key === "2") {
+    } else if (event.key === "1" || event.key === "2" || event.key === "3") {
       loadLevel(Number(event.key));
     }
   });
