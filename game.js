@@ -32,17 +32,55 @@ const gameState = {
   },
   currentLevel: 1,
   requiredRails: 3,
-  levelComplete: false
+  alignmentTolerance: 0.14,
+  levelTimer: null,
+  levelComplete: false,
+  levelFailed: false,
+  spores: []
 };
 
-const chargedNodes = [
-  { id: "node-1", x: 130, y: 460, radius: 18, polarity: "positive", selected: false },
-  { id: "node-2", x: 260, y: 265, radius: 18, polarity: "negative", selected: false },
-  { id: "node-3", x: 390, y: 425, radius: 18, polarity: "negative", selected: false },
-  { id: "node-4", x: 545, y: 215, radius: 18, polarity: "positive", selected: false },
-  { id: "node-5", x: 635, y: 375, radius: 18, polarity: "positive", selected: false },
-  { id: "node-6", x: 810, y: 275, radius: 18, polarity: "negative", selected: false }
-];
+const LEVELS = {
+  1: {
+    name: "Level 1: Conservatory Entry",
+    requiredRails: 3,
+    alignmentTolerance: 0.14,
+    timeLimit: null,
+    instructions: "Level 1: 1) Click a (+) & (−) node   2) Aim theodolite until ALIGNED   3) Click empty space or press SPACE",
+    nodes: [
+      { id: "node-1", x: 130, y: 460, radius: 18, polarity: "positive", selected: false },
+      { id: "node-2", x: 260, y: 265, radius: 18, polarity: "negative", selected: false },
+      { id: "node-3", x: 390, y: 425, radius: 18, polarity: "negative", selected: false },
+      { id: "node-4", x: 545, y: 215, radius: 18, polarity: "positive", selected: false },
+      { id: "node-5", x: 635, y: 375, radius: 18, polarity: "positive", selected: false },
+      { id: "node-6", x: 810, y: 275, radius: 18, polarity: "negative", selected: false }
+    ],
+    spores: []
+  },
+  2: {
+    name: "Level 2: Spore Drift",
+    requiredRails: 4,
+    alignmentTolerance: 0.10,
+    timeLimit: 75,
+    instructions: "Level 2: Avoid moving spore clouds when firing rails! Align 4 rails before the countdown ends.",
+    nodes: [
+      { id: "n2-1", x: 95, y: 465, radius: 17, polarity: "positive", selected: false },
+      { id: "n2-2", x: 215, y: 255, radius: 17, polarity: "negative", selected: false },
+      { id: "n2-3", x: 335, y: 420, radius: 17, polarity: "positive", selected: false },
+      { id: "n2-4", x: 465, y: 205, radius: 17, polarity: "negative", selected: false },
+      { id: "n2-5", x: 560, y: 380, radius: 17, polarity: "positive", selected: false },
+      { id: "n2-6", x: 695, y: 250, radius: 17, polarity: "negative", selected: false },
+      { id: "n2-7", x: 785, y: 445, radius: 17, polarity: "positive", selected: false },
+      { id: "n2-8", x: 875, y: 270, radius: 17, polarity: "negative", selected: false }
+    ],
+    spores: [
+      { x: 280, y: 320, vx: 65, vy: 28, radius: 28 },
+      { x: 560, y: 260, vx: -55, vy: 42, radius: 32 },
+      { x: 740, y: 350, vx: 48, vy: -36, radius: 26 }
+    ]
+  }
+};
+
+let chargedNodes = LEVELS[1].nodes.map((n) => ({ ...n }));
 
 const conservatoryEnv = {
   platforms: [
@@ -89,10 +127,59 @@ function setupCanvas() {
   return true;
 }
 
+function loadLevel(levelNum) {
+  const cfg = LEVELS[levelNum];
+  if (!cfg) return;
+
+  gameState.currentLevel = levelNum;
+  gameState.requiredRails = cfg.requiredRails;
+  gameState.alignmentTolerance = cfg.alignmentTolerance;
+  gameState.levelTimer = cfg.timeLimit;
+  gameState.levelComplete = false;
+  gameState.levelFailed = false;
+  gameState.laserRails = [];
+  gameState.selectedNodeId = null;
+  gameState.selectedPositiveId = null;
+  gameState.selectedNegativeId = null;
+  gameState.hoveredNodeId = null;
+  gameState.theodolite.aligned = false;
+
+  chargedNodes = cfg.nodes.map((n) => ({ ...n, selected: false }));
+  gameState.spores = cfg.spores.map((s) => ({ ...s }));
+  showFeedback(cfg.name, "#d4b46a", 2.0);
+}
+
+function updateSpores(dt) {
+  for (const spore of gameState.spores) {
+    spore.x += spore.vx * dt;
+    spore.y += spore.vy * dt;
+
+    if (spore.x - spore.radius < 40 || spore.x + spore.radius > LOGICAL_WIDTH - 40) {
+      spore.vx *= -1;
+      spore.x = Math.max(40 + spore.radius, Math.min(LOGICAL_WIDTH - 40 - spore.radius, spore.x));
+    }
+    if (spore.y - spore.radius < 70 || spore.y + spore.radius > LOGICAL_HEIGHT - 80) {
+      spore.vy *= -1;
+      spore.y = Math.max(70 + spore.radius, Math.min(LOGICAL_HEIGHT - 80 - spore.radius, spore.y));
+    }
+  }
+}
+
 function update(dt) {
   gameState.elapsedTime += dt;
   if (gameState.feedback.timer > 0) {
     gameState.feedback.timer = Math.max(0, gameState.feedback.timer - dt);
+  }
+
+  if (!gameState.levelComplete && !gameState.levelFailed) {
+    updateSpores(dt);
+    if (gameState.levelTimer !== null) {
+      gameState.levelTimer = Math.max(0, gameState.levelTimer - dt);
+      if (gameState.levelTimer <= 0) {
+        gameState.levelFailed = true;
+        showFeedback("Time expired! Spore contamination overwhelmed the conservatory.", "#e86f52", 3.0);
+      }
+    }
   }
 }
 
@@ -347,7 +434,7 @@ function updateTheodoliteAlignment() {
   let diff = Math.abs(theo.angle - targetAngle);
   if (diff > Math.PI) diff = Math.PI * 2 - diff;
 
-  theo.aligned = diff <= 0.14;
+  theo.aligned = diff <= gameState.alignmentTolerance;
 }
 
 function handleCanvasMouseMove(event) {
@@ -411,7 +498,21 @@ function doesRailCollide(x1, y1, x2, y2, positiveId, negativeId) {
   return false;
 }
 
+function segmentHitsCircle(x1, y1, x2, y2, cx, cy, r) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return false;
+  let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  const closestX = x1 + t * dx;
+  const closestY = y1 + t * dy;
+  const distSq = (cx - closestX) * (cx - closestX) + (cy - closestY) * (cy - closestY);
+  return distSq <= r * r;
+}
+
 function createLaserRail() {
+  if (gameState.levelComplete || gameState.levelFailed) return false;
   if (!hasValidChargePair()) {
     showFeedback("Select one + and one − node to form a rail.", "#d4b46a", 1.8);
     return false;
@@ -440,6 +541,13 @@ function createLaserRail() {
     return false;
   }
 
+  for (const spore of gameState.spores) {
+    if (segmentHitsCircle(positive.x, positive.y, negative.x, negative.y, spore.x, spore.y, spore.radius)) {
+      showFeedback("Spore contamination! Wait for spore cloud to drift clear.", "#b86bff", 2.2);
+      return false;
+    }
+  }
+
   gameState.laserRails.push({
     id: `rail-${gameState.laserRails.length + 1}`,
     positiveId: positive.id,
@@ -466,7 +574,7 @@ function createLaserRail() {
 function checkLevelCompletion() {
   if (gameState.laserRails.length >= gameState.requiredRails) {
     gameState.levelComplete = true;
-    showFeedback("Level 1 Complete!", "#4cc38a", 3.0);
+    showFeedback(`Level ${gameState.currentLevel} Complete!`, "#4cc38a", 3.0);
   }
 }
 
@@ -652,7 +760,37 @@ function drawFeedbackBanner() {
   ctx.restore();
 }
 
+function drawSpores() {
+  for (const spore of gameState.spores) {
+    ctx.save();
+    const grad = ctx.createRadialGradient(
+      spore.x,
+      spore.y,
+      spore.radius * 0.2,
+      spore.x,
+      spore.y,
+      spore.radius
+    );
+    grad.addColorStop(0, "rgba(184, 107, 255, 0.55)");
+    grad.addColorStop(0.65, "rgba(130, 72, 200, 0.28)");
+    grad.addColorStop(1, "rgba(130, 72, 200, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(spore.x, spore.y, spore.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(210, 155, 255, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(spore.x, spore.y, spore.radius * 0.78, gameState.elapsedTime, gameState.elapsedTime + Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function drawBeginnerInstructions() {
+  const cfg = LEVELS[gameState.currentLevel];
   ctx.save();
   ctx.fillStyle = "rgba(10, 19, 14, 0.86)";
   ctx.strokeStyle = "#283f31";
@@ -666,17 +804,15 @@ function drawBeginnerInstructions() {
   ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(
-    "Level 1: 1) Click a (+) & (−) node   2) Aim theodolite until ALIGNED   3) Click empty space or press SPACE to build rail",
-    26,
-    LOGICAL_HEIGHT - 28
-  );
+  ctx.fillText(cfg ? cfg.instructions : "", 26, LOGICAL_HEIGHT - 28);
 
   ctx.fillStyle = "#d4b46a";
   ctx.textAlign = "right";
   ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  const timerText =
+    gameState.levelTimer !== null ? `Time: ${Math.ceil(gameState.levelTimer)}s  •  ` : "";
   ctx.fillText(
-    `Rails: ${gameState.laserRails.length} / ${gameState.requiredRails}`,
+    `${timerText}Rails: ${gameState.laserRails.length} / ${gameState.requiredRails}`,
     LOGICAL_WIDTH - 26,
     LOGICAL_HEIGHT - 28
   );
@@ -684,29 +820,39 @@ function drawBeginnerInstructions() {
 }
 
 function drawLevelCompleteOverlay() {
-  if (!gameState.levelComplete) return;
+  if (!gameState.levelComplete && !gameState.levelFailed) return;
 
   ctx.save();
-  ctx.fillStyle = "rgba(7, 14, 10, 0.65)";
+  ctx.fillStyle = "rgba(7, 14, 10, 0.68)";
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   ctx.fillStyle = "#13231a";
-  ctx.strokeStyle = "#4cc38a";
+  ctx.strokeStyle = gameState.levelFailed ? "#e86f52" : "#4cc38a";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(LOGICAL_WIDTH / 2 - 210, LOGICAL_HEIGHT / 2 - 70, 420, 140, 10);
+  ctx.roundRect(LOGICAL_WIDTH / 2 - 220, LOGICAL_HEIGHT / 2 - 75, 440, 150, 10);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#d4b46a";
+  ctx.fillStyle = gameState.levelFailed ? "#e86f52" : "#d4b46a";
   ctx.font = "bold 24px 'Segoe UI', system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("Level 1 Complete!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 20);
+  ctx.fillText(
+    gameState.levelFailed
+      ? `Level ${gameState.currentLevel} Failed`
+      : `Level ${gameState.currentLevel} Complete!`,
+    LOGICAL_WIDTH / 2,
+    LOGICAL_HEIGHT / 2 - 24
+  );
 
   ctx.fillStyle = "#b8cfc0";
   ctx.font = "14px 'Segoe UI', system-ui, sans-serif";
   ctx.fillText(
-    `All ${gameState.requiredRails} laser rails aligned without hazards.`,
+    gameState.levelFailed
+      ? "Countdown expired! Press R to retry."
+      : LEVELS[gameState.currentLevel + 1]
+        ? "Press N for Next Level or R to replay."
+        : `All ${gameState.requiredRails} laser rails aligned!`,
     LOGICAL_WIDTH / 2,
     LOGICAL_HEIGHT / 2 + 16
   );
@@ -726,6 +872,7 @@ function render() {
   }
 
   drawLaserRails();
+  drawSpores();
   drawChargePairStatus();
   drawChargedNodes();
   drawTheodolite();
@@ -761,8 +908,17 @@ function init() {
       if (createLaserRail()) {
         event.preventDefault();
       }
+    } else if (event.key === "n" || event.key === "N") {
+      if (gameState.levelComplete && LEVELS[gameState.currentLevel + 1]) {
+        loadLevel(gameState.currentLevel + 1);
+      }
+    } else if (event.key === "r" || event.key === "R") {
+      loadLevel(gameState.currentLevel);
+    } else if (event.key === "1" || event.key === "2") {
+      loadLevel(Number(event.key));
     }
   });
+  loadLevel(1);
   gameState.animationFrameId = window.requestAnimationFrame(gameLoop);
 }
 
