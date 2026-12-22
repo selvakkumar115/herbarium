@@ -15,7 +15,15 @@ const gameState = {
   selectedNodeId: null,
   selectedPositiveId: null,
   selectedNegativeId: null,
-  hoveredNodeId: null
+  hoveredNodeId: null,
+  theodolite: {
+    x: 480,
+    y: 590,
+    angle: -Math.PI / 2,
+    aimX: 480,
+    aimY: 320,
+    aligned: false
+  }
 };
 
 const chargedNodes = [
@@ -311,11 +319,38 @@ function findNodeAt(x, y) {
   return null;
 }
 
+function updateTheodoliteAlignment() {
+  const { positive, negative } = getSelectedNodes();
+  const theo = gameState.theodolite;
+
+  if (!positive || !negative) {
+    theo.aligned = false;
+    return;
+  }
+
+  const midX = (positive.x + negative.x) / 2;
+  const midY = (positive.y + negative.y) / 2;
+  const targetAngle = Math.atan2(midY - theo.y, midX - theo.x);
+
+  let diff = Math.abs(theo.angle - targetAngle);
+  if (diff > Math.PI) diff = Math.PI * 2 - diff;
+
+  theo.aligned = diff <= 0.14;
+}
+
 function handleCanvasMouseMove(event) {
   const pos = getCanvasCoords(event);
   const hit = findNodeAt(pos.x, pos.y);
   gameState.hoveredNodeId = hit ? hit.id : null;
-  canvas.style.cursor = hit ? "pointer" : "default";
+  canvas.style.cursor = hit ? "pointer" : "crosshair";
+
+  gameState.theodolite.aimX = pos.x;
+  gameState.theodolite.aimY = pos.y;
+  gameState.theodolite.angle = Math.atan2(
+    pos.y - gameState.theodolite.y,
+    pos.x - gameState.theodolite.x
+  );
+  updateTheodoliteAlignment();
 }
 
 function getSelectedNodes() {
@@ -351,6 +386,7 @@ function handleCanvasClick(event) {
 
   syncNodeSelectionFlags();
   gameState.selectedNodeId = hit.selected ? hit.id : null;
+  updateTheodoliteAlignment();
 }
 
 function drawChargePairStatus() {
@@ -389,6 +425,63 @@ function drawChargePairStatus() {
   ctx.restore();
 }
 
+function drawTheodolite() {
+  const theo = gameState.theodolite;
+
+  ctx.save();
+  ctx.translate(theo.x, theo.y);
+
+  // Aiming sightline from theodolite
+  const rayLen = 680;
+  ctx.strokeStyle = theo.aligned
+    ? "rgba(76, 195, 138, 0.7)"
+    : "rgba(212, 180, 106, 0.28)";
+  ctx.lineWidth = theo.aligned ? 2 : 1;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(Math.cos(theo.angle) * rayLen, Math.sin(theo.angle) * rayLen);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Brass tripod legs
+  ctx.strokeStyle = "#8a703b";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-18, 36);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(18, 36);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 38);
+  ctx.stroke();
+
+  // Degree reticle ring
+  ctx.strokeStyle = theo.aligned ? "#4cc38a" : "#d4b46a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 20, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Rotating optical barrel
+  ctx.rotate(theo.angle);
+  ctx.fillStyle = "#b8964f";
+  ctx.fillRect(-8, -5, 28, 10);
+  ctx.fillStyle = theo.aligned ? "#4cc38a" : "#e8d297";
+  ctx.fillRect(18, -4, 6, 8);
+
+  ctx.restore();
+
+  // Angle readout next to charge pill
+  const deg = Math.round(((theo.angle * 180) / Math.PI + 360) % 360);
+  ctx.save();
+  ctx.fillStyle = theo.aligned ? "#4cc38a" : "#d4b46a";
+  ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`Theodolite: ${deg}°${theo.aligned ? " • ALIGNED" : ""}`, 260, 34);
+  ctx.restore();
+}
+
 function render() {
   if (!ctx) return;
 
@@ -403,6 +496,7 @@ function render() {
 
   drawChargePairStatus();
   drawChargedNodes();
+  drawTheodolite();
 }
 
 function gameLoop(timestamp) {
