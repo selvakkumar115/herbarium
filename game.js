@@ -31,6 +31,7 @@ const gameState = {
     timer: 0
   },
   currentLevel: 1,
+  unlockedLevel: 1,
   requiredRails: 3,
   alignmentTolerance: 0.14,
   levelTimer: null,
@@ -214,6 +215,11 @@ function setupCanvas() {
 function loadLevel(levelNum) {
   const cfg = LEVELS[levelNum];
   if (!cfg) return;
+
+  if (levelNum > gameState.unlockedLevel) {
+    showFeedback(`Level ${levelNum} is locked! Complete Level ${levelNum - 1} first.`, "#e86f52", 2.0);
+    return;
+  }
 
   gameState.currentLevel = levelNum;
   gameState.requiredRails = cfg.requiredRails;
@@ -658,6 +664,13 @@ function createLaserRail() {
 function checkLevelCompletion() {
   if (gameState.laserRails.length >= gameState.requiredRails) {
     gameState.levelComplete = true;
+    const nextLevel = gameState.currentLevel + 1;
+    if (LEVELS[nextLevel] && gameState.unlockedLevel < nextLevel) {
+      gameState.unlockedLevel = nextLevel;
+      try {
+        localStorage.setItem("g0838_unlocked_level", String(gameState.unlockedLevel));
+      } catch (_) {}
+    }
     showFeedback(`Level ${gameState.currentLevel} Complete!`, "#4cc38a", 3.0);
   }
 }
@@ -943,6 +956,46 @@ function drawLevelCompleteOverlay() {
   ctx.restore();
 }
 
+function drawLevelBadges() {
+  ctx.save();
+  const startX = LOGICAL_WIDTH - 190;
+  const y = 14;
+  ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  for (let lvl = 1; lvl <= 5; lvl++) {
+    const x = startX + (lvl - 1) * 36;
+    const isCurrent = lvl === gameState.currentLevel;
+    const isUnlocked = lvl <= gameState.unlockedLevel;
+
+    ctx.fillStyle = isCurrent
+      ? "#4cc38a"
+      : isUnlocked
+        ? "rgba(24, 44, 32, 0.9)"
+        : "rgba(10, 18, 13, 0.7)";
+    ctx.strokeStyle = isCurrent
+      ? "#d9fff0"
+      : isUnlocked
+        ? "#9b824a"
+        : "#283f31";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    ctx.roundRect(x, y, 28, 28, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isCurrent
+      ? "#08100b"
+      : isUnlocked
+        ? "#e4efe6"
+        : "#5c7063";
+    ctx.fillText(isUnlocked ? String(lvl) : "🔒", x + 14, y + 14);
+  }
+  ctx.restore();
+}
+
 function render() {
   if (!ctx) return;
 
@@ -958,6 +1011,7 @@ function render() {
   drawLaserRails();
   drawSpores();
   drawChargePairStatus();
+  drawLevelBadges();
   drawChargedNodes();
   drawTheodolite();
   drawBeginnerInstructions();
@@ -1008,6 +1062,12 @@ function init() {
       loadLevel(Number(event.key));
     }
   });
+  try {
+    const saved = Number(localStorage.getItem("g0838_unlocked_level"));
+    if (saved >= 1 && saved <= 5) {
+      gameState.unlockedLevel = saved;
+    }
+  } catch (_) {}
   loadLevel(1);
   gameState.animationFrameId = window.requestAnimationFrame(gameLoop);
 }
