@@ -13,6 +13,8 @@ const gameState = {
   elapsedTime: 0,
   animationFrameId: null,
   selectedNodeId: null,
+  selectedPositiveId: null,
+  selectedNegativeId: null,
   hoveredNodeId: null
 };
 
@@ -316,13 +318,75 @@ function handleCanvasMouseMove(event) {
   canvas.style.cursor = hit ? "pointer" : "default";
 }
 
+function getSelectedNodes() {
+  const pos = chargedNodes.find((n) => n.id === gameState.selectedPositiveId) || null;
+  const neg = chargedNodes.find((n) => n.id === gameState.selectedNegativeId) || null;
+  return { positive: pos, negative: neg };
+}
+
+function hasValidChargePair() {
+  const { positive, negative } = getSelectedNodes();
+  return Boolean(positive && negative);
+}
+
+function syncNodeSelectionFlags() {
+  for (const node of chargedNodes) {
+    node.selected =
+      node.id === gameState.selectedPositiveId || node.id === gameState.selectedNegativeId;
+  }
+}
+
 function handleCanvasClick(event) {
   const pos = getCanvasCoords(event);
   const hit = findNodeAt(pos.x, pos.y);
   if (!hit) return;
 
-  hit.selected = !hit.selected;
+  if (hit.polarity === "positive") {
+    gameState.selectedPositiveId =
+      gameState.selectedPositiveId === hit.id ? null : hit.id;
+  } else if (hit.polarity === "negative") {
+    gameState.selectedNegativeId =
+      gameState.selectedNegativeId === hit.id ? null : hit.id;
+  }
+
+  syncNodeSelectionFlags();
   gameState.selectedNodeId = hit.selected ? hit.id : null;
+}
+
+function drawChargePairStatus() {
+  const { positive, negative } = getSelectedNodes();
+
+  if (positive && negative) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(212, 180, 106, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(positive.x, positive.y);
+    ctx.lineTo(negative.x, negative.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Compact charge selection status pill
+  ctx.save();
+  ctx.fillStyle = "rgba(13, 24, 18, 0.85)";
+  ctx.strokeStyle = hasValidChargePair() ? "#4cc38a" : "#283f31";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(14, 14, 230, 32, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = positive ? "#ffb099" : "#6c8273";
+  ctx.fillText(`+ ${positive ? positive.id : "none"}`, 24, 30);
+
+  ctx.fillStyle = negative ? "#8cf5e3" : "#6c8273";
+  ctx.fillText(`− ${negative ? negative.id : "none"}`, 125, 30);
+  ctx.restore();
 }
 
 function render() {
@@ -337,6 +401,7 @@ function render() {
     drawPlant(plant);
   }
 
+  drawChargePairStatus();
   drawChargedNodes();
 }
 
