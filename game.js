@@ -130,6 +130,37 @@ const LEVELS = {
       { x: 690, y: 340, vx: -102, vy: -60, radius: 32 },
       { x: 830, y: 290, vx: 88, vy: 75, radius: 28 }
     ]
+  },
+  5: {
+    name: "Level 5: Grand Herbarium Championship",
+    requiredRails: 7,
+    alignmentTolerance: 0.06,
+    timeLimit: 60,
+    instructions: "Level 5 (Championship): 7 precision rails, strict 60s timer & dense spore cycles!",
+    nodes: [
+      { id: "n5-1", x: 70, y: 470, radius: 14, polarity: "positive", selected: false },
+      { id: "n5-2", x: 135, y: 175, radius: 14, polarity: "negative", selected: false },
+      { id: "n5-3", x: 205, y: 415, radius: 14, polarity: "negative", selected: false },
+      { id: "n5-4", x: 275, y: 210, radius: 14, polarity: "positive", selected: false },
+      { id: "n5-5", x: 345, y: 465, radius: 14, polarity: "positive", selected: false },
+      { id: "n5-6", x: 415, y: 165, radius: 14, polarity: "negative", selected: false },
+      { id: "n5-7", x: 485, y: 350, radius: 14, polarity: "negative", selected: false },
+      { id: "n5-8", x: 550, y: 195, radius: 14, polarity: "positive", selected: false },
+      { id: "n5-9", x: 615, y: 455, radius: 14, polarity: "positive", selected: false },
+      { id: "n5-10", x: 685, y: 220, radius: 14, polarity: "negative", selected: false },
+      { id: "n5-11", x: 750, y: 395, radius: 14, polarity: "negative", selected: false },
+      { id: "n5-12", x: 815, y: 175, radius: 14, polarity: "positive", selected: false },
+      { id: "n5-13", x: 880, y: 465, radius: 14, polarity: "positive", selected: false },
+      { id: "n5-14", x: 910, y: 265, radius: 14, polarity: "negative", selected: false }
+    ],
+    spores: [
+      { x: 150, y: 310, vx: 122, vy: 78, radius: 30 },
+      { x: 300, y: 260, vx: -115, vy: 85, radius: 32 },
+      { x: 460, y: 310, vx: 118, vy: -82, radius: 32 },
+      { x: 610, y: 280, vx: -125, vy: -76, radius: 30 },
+      { x: 740, y: 330, vx: 112, vy: 88, radius: 32 },
+      { x: 860, y: 240, vx: -108, vy: 80, radius: 28 }
+    ]
   }
 };
 
@@ -967,7 +998,13 @@ function init() {
       }
     } else if (event.key === "r" || event.key === "R") {
       loadLevel(gameState.currentLevel);
-    } else if (event.key === "1" || event.key === "2" || event.key === "3" || event.key === "4") {
+    } else if (
+      event.key === "1" ||
+      event.key === "2" ||
+      event.key === "3" ||
+      event.key === "4" ||
+      event.key === "5"
+    ) {
       loadLevel(Number(event.key));
     }
   });
