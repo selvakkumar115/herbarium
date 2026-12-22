@@ -24,7 +24,12 @@ const gameState = {
     aimY: 320,
     aligned: false
   },
-  laserRails: []
+  laserRails: [],
+  feedback: {
+    text: "",
+    color: "#e86f52",
+    timer: 0
+  }
 };
 
 const chargedNodes = [
@@ -83,6 +88,9 @@ function setupCanvas() {
 
 function update(dt) {
   gameState.elapsedTime += dt;
+  if (gameState.feedback.timer > 0) {
+    gameState.feedback.timer = Math.max(0, gameState.feedback.timer - dt);
+  }
 }
 
 function drawConservatoryBackground() {
@@ -372,14 +380,62 @@ function syncNodeSelectionFlags() {
   }
 }
 
+function showFeedback(text, color = "#e86f52", duration = 2.2) {
+  gameState.feedback.text = text;
+  gameState.feedback.color = color;
+  gameState.feedback.timer = duration;
+}
+
+function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+  const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
+    (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+  return (
+    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
+  );
+}
+
+function doesRailCollide(x1, y1, x2, y2, positiveId, negativeId) {
+  for (const rail of gameState.laserRails) {
+    // Allow sharing a node endpoint without counting as a crossing collision
+    if (rail.positiveId === positiveId || rail.negativeId === negativeId) {
+      continue;
+    }
+    if (segmentsIntersect(x1, y1, x2, y2, rail.x1, rail.y1, rail.x2, rail.y2)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function createLaserRail() {
-  if (!hasValidChargePair() || !gameState.theodolite.aligned) return false;
+  if (!hasValidChargePair()) {
+    showFeedback("Select one + and one − node to form a rail.", "#d4b46a", 1.8);
+    return false;
+  }
+  if (!gameState.theodolite.aligned) {
+    showFeedback("Align the theodolite with the selected pair first.", "#d4b46a", 1.8);
+    return false;
+  }
 
   const { positive, negative } = getSelectedNodes();
+  if (positive.polarity === negative.polarity) {
+    showFeedback("Cannot connect two identically charged nodes!", "#e86f52", 2.2);
+    return false;
+  }
+
   const exists = gameState.laserRails.some(
     (r) => r.positiveId === positive.id && r.negativeId === negative.id
   );
-  if (exists) return false;
+  if (exists) {
+    showFeedback("Laser rail already exists between these nodes.", "#d4b46a", 1.8);
+    return false;
+  }
+
+  if (doesRailCollide(positive.x, positive.y, negative.x, negative.y, positive.id, negative.id)) {
+    showFeedback("Rail collision! Cannot cross an existing laser rail.", "#e86f52", 2.4);
+    return false;
+  }
 
   gameState.laserRails.push({
     id: `rail-${gameState.laserRails.length + 1}`,
@@ -397,6 +453,7 @@ function createLaserRail() {
   gameState.selectedNodeId = null;
   syncNodeSelectionFlags();
   updateTheodoliteAlignment();
+  showFeedback("Laser rail established!", "#4cc38a", 1.4);
   return true;
 }
 
@@ -409,9 +466,15 @@ function handleCanvasClick(event) {
   }
 
   if (hit.polarity === "positive") {
+    if (gameState.selectedPositiveId && gameState.selectedPositiveId !== hit.id) {
+      showFeedback("Same polarity (+): switched positive node.", "#d4b46a", 1.5);
+    }
     gameState.selectedPositiveId =
       gameState.selectedPositiveId === hit.id ? null : hit.id;
   } else if (hit.polarity === "negative") {
+    if (gameState.selectedNegativeId && gameState.selectedNegativeId !== hit.id) {
+      showFeedback("Same polarity (−): switched negative node.", "#d4b46a", 1.5);
+    }
     gameState.selectedNegativeId =
       gameState.selectedNegativeId === hit.id ? null : hit.id;
   }
@@ -547,6 +610,35 @@ function drawLaserRails() {
   }
 }
 
+function drawFeedbackBanner() {
+  if (gameState.feedback.timer <= 0 || !gameState.feedback.text) return;
+
+  ctx.save();
+  const alpha = Math.min(1, gameState.feedback.timer * 1.5);
+  ctx.globalAlpha = alpha;
+
+  const text = gameState.feedback.text;
+  ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+  const textWidth = ctx.measureText(text).width;
+  const boxW = textWidth + 32;
+  const boxX = (LOGICAL_WIDTH - boxW) / 2;
+  const boxY = 54;
+
+  ctx.fillStyle = "rgba(10, 19, 14, 0.92)";
+  ctx.strokeStyle = gameState.feedback.color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, 30, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = gameState.feedback.color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, LOGICAL_WIDTH / 2, boxY + 15);
+  ctx.restore();
+}
+
 function render() {
   if (!ctx) return;
 
@@ -563,6 +655,7 @@ function render() {
   drawChargePairStatus();
   drawChargedNodes();
   drawTheodolite();
+  drawFeedbackBanner();
 }
 
 function gameLoop(timestamp) {
