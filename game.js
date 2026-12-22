@@ -11,8 +11,19 @@ const gameState = {
   initialized: false,
   lastTimestamp: 0,
   elapsedTime: 0,
-  animationFrameId: null
+  animationFrameId: null,
+  selectedNodeId: null,
+  hoveredNodeId: null
 };
+
+const chargedNodes = [
+  { id: "node-1", x: 130, y: 460, radius: 18, polarity: "positive", selected: false },
+  { id: "node-2", x: 260, y: 265, radius: 18, polarity: "negative", selected: false },
+  { id: "node-3", x: 390, y: 425, radius: 18, polarity: "negative", selected: false },
+  { id: "node-4", x: 545, y: 215, radius: 18, polarity: "positive", selected: false },
+  { id: "node-5", x: 635, y: 375, radius: 18, polarity: "positive", selected: false },
+  { id: "node-6", x: 810, y: 275, radius: 18, polarity: "negative", selected: false }
+];
 
 const conservatoryEnv = {
   platforms: [
@@ -221,6 +232,99 @@ function drawVines() {
   }
 }
 
+function drawChargedNodes() {
+  const pulse = 0.5 + 0.5 * Math.sin(gameState.elapsedTime * 3.5);
+
+  for (const node of chargedNodes) {
+    const isPositive = node.polarity === "positive";
+    const baseColor = isPositive ? "#e86f52" : "#38c9b0";
+    const glowColor = isPositive ? "rgba(232, 111, 82, 0.35)" : "rgba(56, 201, 176, 0.35)";
+    const isHovered = gameState.hoveredNodeId === node.id;
+
+    ctx.save();
+    ctx.translate(node.x, node.y);
+
+    // Outer ambient glow
+    ctx.fillStyle = glowColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, node.radius + 7 + pulse * 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Selection ring
+    if (node.selected) {
+      ctx.strokeStyle = "#f4e2a1";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, node.radius + 10, gameState.elapsedTime, gameState.elapsedTime + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isHovered) {
+      ctx.strokeStyle = "rgba(228, 239, 230, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, node.radius + 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Node core
+    ctx.fillStyle = "#101e16";
+    ctx.strokeStyle = baseColor;
+    ctx.lineWidth = node.selected ? 3.5 : 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, node.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Polarity symbol (+ or -)
+    ctx.fillStyle = isPositive ? "#ffb099" : "#8cf5e3";
+    ctx.font = "bold 20px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isPositive ? "+" : "−", 0, 1);
+
+    ctx.restore();
+  }
+}
+
+function getCanvasCoords(event) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = LOGICAL_WIDTH / rect.width;
+  const scaleY = LOGICAL_HEIGHT / rect.height;
+  return {
+    x: (event.clientX - rect.left) * scaleX,
+    y: (event.clientY - rect.top) * scaleY
+  };
+}
+
+function findNodeAt(x, y) {
+  for (let i = chargedNodes.length - 1; i >= 0; i--) {
+    const node = chargedNodes[i];
+    const dx = x - node.x;
+    const dy = y - node.y;
+    if (dx * dx + dy * dy <= (node.radius + 6) * (node.radius + 6)) {
+      return node;
+    }
+  }
+  return null;
+}
+
+function handleCanvasMouseMove(event) {
+  const pos = getCanvasCoords(event);
+  const hit = findNodeAt(pos.x, pos.y);
+  gameState.hoveredNodeId = hit ? hit.id : null;
+  canvas.style.cursor = hit ? "pointer" : "default";
+}
+
+function handleCanvasClick(event) {
+  const pos = getCanvasCoords(event);
+  const hit = findNodeAt(pos.x, pos.y);
+  if (!hit) return;
+
+  hit.selected = !hit.selected;
+  gameState.selectedNodeId = hit.selected ? hit.id : null;
+}
+
 function render() {
   if (!ctx) return;
 
@@ -232,6 +336,8 @@ function render() {
   for (const plant of conservatoryEnv.plants) {
     drawPlant(plant);
   }
+
+  drawChargedNodes();
 }
 
 function gameLoop(timestamp) {
@@ -254,6 +360,8 @@ function init() {
 
   gameState.initialized = true;
   window.addEventListener("resize", setupCanvas);
+  canvas.addEventListener("mousemove", handleCanvasMouseMove);
+  canvas.addEventListener("click", handleCanvasClick);
   gameState.animationFrameId = window.requestAnimationFrame(gameLoop);
 }
 
