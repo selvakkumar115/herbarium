@@ -1,5 +1,5 @@
 // G0838 Herbarium Theodolite
-// Phase 04: HTML5 Canvas setup, rendering loop, canvas sizing, and basic initialization
+// Phase 05: Botanical glass conservatory environment (chasms, platforms, plants, decorative elements)
 
 const LOGICAL_WIDTH = 960;
 const LOGICAL_HEIGHT = 640;
@@ -12,6 +12,38 @@ const gameState = {
   lastTimestamp: 0,
   elapsedTime: 0,
   animationFrameId: null
+};
+
+const conservatoryEnv = {
+  platforms: [
+    { x: 0, y: 520, w: 230, h: 120 },
+    { x: 300, y: 480, w: 180, h: 160 },
+    { x: 540, y: 430, w: 170, h: 210 },
+    { x: 770, y: 500, w: 190, h: 140 },
+    { x: 180, y: 310, w: 160, h: 24 },
+    { x: 450, y: 260, w: 190, h: 24 },
+    { x: 710, y: 320, w: 150, h: 24 }
+  ],
+  chasms: [
+    { x: 230, y: 520, w: 70, h: 120 },
+    { x: 480, y: 480, w: 60, h: 160 },
+    { x: 710, y: 500, w: 60, h: 140 }
+  ],
+  plants: [
+    { x: 65, y: 520, scale: 1.1, type: "fern" },
+    { x: 150, y: 520, scale: 0.85, type: "dome" },
+    { x: 345, y: 480, scale: 1.0, type: "fern" },
+    { x: 590, y: 430, scale: 1.15, type: "palm" },
+    { x: 855, y: 500, scale: 1.0, type: "fern" },
+    { x: 240, y: 310, scale: 0.75, type: "dome" },
+    { x: 540, y: 260, scale: 0.9, type: "fern" }
+  ],
+  vines: [
+    { x: 120, length: 95 },
+    { x: 390, length: 125 },
+    { x: 660, length: 110 },
+    { x: 880, length: 85 }
+  ]
 };
 
 function setupCanvas() {
@@ -31,45 +63,175 @@ function update(dt) {
   gameState.elapsedTime += dt;
 }
 
-function render() {
-  if (!ctx) return;
-
-  // Conservatory floor background
-  ctx.fillStyle = "#0d1812";
+function drawConservatoryBackground() {
+  // Deep glasshouse night-emerald gradient
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+  bgGrad.addColorStop(0, "#0b1711");
+  bgGrad.addColorStop(0.55, "#11241a");
+  bgGrad.addColorStop(1, "#070e0a");
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-  // Subtle botanical glasshouse grid
-  ctx.strokeStyle = "rgba(76, 195, 138, 0.08)";
-  ctx.lineWidth = 1;
-  const gridSize = 40;
+  // Soft conservatory light shafts
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const startX = 140 + i * 280;
+    const beamGrad = ctx.createLinearGradient(startX, 0, startX + 120, LOGICAL_HEIGHT);
+    beamGrad.addColorStop(0, "rgba(130, 210, 165, 0.08)");
+    beamGrad.addColorStop(1, "rgba(130, 210, 165, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(startX, 0);
+    ctx.lineTo(startX + 120, 0);
+    ctx.lineTo(startX + 240, LOGICAL_HEIGHT);
+    ctx.lineTo(startX + 40, LOGICAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 
-  for (let x = 0; x <= LOGICAL_WIDTH; x += gridSize) {
+  // Glasshouse ironwork arches & mullions
+  ctx.strokeStyle = "rgba(42, 68, 52, 0.55)";
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= LOGICAL_WIDTH; x += 120) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, LOGICAL_HEIGHT);
     ctx.stroke();
   }
-
-  for (let y = 0; y <= LOGICAL_HEIGHT; y += gridSize) {
+  for (let y = 80; y < LOGICAL_HEIGHT; y += 120) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(LOGICAL_WIDTH, y);
     ctx.stroke();
   }
 
-  // Initialization status text
-  ctx.fillStyle = "#d4b46a";
-  ctx.font = "600 22px 'Segoe UI', system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("G0838 Herbarium Theodolite", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 12);
+  // Arched conservatory roof ribs
+  ctx.strokeStyle = "rgba(155, 130, 74, 0.25)";
+  ctx.lineWidth = 3;
+  for (let cx = 160; cx < LOGICAL_WIDTH; cx += 320) {
+    ctx.beginPath();
+    ctx.arc(cx, 120, 160, Math.PI, 0);
+    ctx.stroke();
+  }
+}
 
-  ctx.fillStyle = "#8ea995";
-  ctx.font = "14px 'Segoe UI', system-ui, sans-serif";
-  ctx.fillText(
-    `Canvas initialized (${LOGICAL_WIDTH}×${LOGICAL_HEIGHT}) • Loop active`,
-    LOGICAL_WIDTH / 2,
-    LOGICAL_HEIGHT / 2 + 16
-  );
+function drawChasms() {
+  for (const chasm of conservatoryEnv.chasms) {
+    const abyssGrad = ctx.createLinearGradient(0, chasm.y, 0, LOGICAL_HEIGHT);
+    abyssGrad.addColorStop(0, "#050907");
+    abyssGrad.addColorStop(1, "#020403");
+    ctx.fillStyle = abyssGrad;
+    ctx.fillRect(chasm.x, chasm.y, chasm.w, chasm.h);
+
+    // Subtle chasm mist
+    const mistGrad = ctx.createLinearGradient(0, LOGICAL_HEIGHT - 60, 0, LOGICAL_HEIGHT);
+    mistGrad.addColorStop(0, "rgba(76, 195, 138, 0)");
+    mistGrad.addColorStop(1, "rgba(76, 195, 138, 0.12)");
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(chasm.x, LOGICAL_HEIGHT - 60, chasm.w, 60);
+  }
+}
+
+function drawPlatforms() {
+  for (const p of conservatoryEnv.platforms) {
+    // Stone/iron platform body
+    const platGrad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+    platGrad.addColorStop(0, "#1c3326");
+    platGrad.addColorStop(1, "#0e1a13");
+    ctx.fillStyle = platGrad;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+
+    // Brass top rim
+    ctx.fillStyle = "#9b824a";
+    ctx.fillRect(p.x, p.y, p.w, 4);
+
+    // Ironwork border
+    ctx.strokeStyle = "#2b4736";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+  }
+}
+
+function drawPlant(plant) {
+  ctx.save();
+  ctx.translate(plant.x, plant.y);
+  ctx.scale(plant.scale, plant.scale);
+
+  if (plant.type === "fern") {
+    // Terracotta/brass planter
+    ctx.fillStyle = "#5c4829";
+    ctx.fillRect(-14, -18, 28, 18);
+    ctx.fillStyle = "#9b824a";
+    ctx.fillRect(-16, -20, 32, 4);
+
+    // Fern fronds
+    ctx.strokeStyle = "#3fa36c";
+    ctx.lineWidth = 3;
+    const angles = [-0.9, -0.45, 0, 0.45, 0.9];
+    for (const a of angles) {
+      ctx.beginPath();
+      ctx.moveTo(0, -20);
+      ctx.quadraticCurveTo(Math.sin(a) * 18, -42, Math.sin(a) * 32, -52 + Math.abs(a) * 12);
+      ctx.stroke();
+    }
+  } else if (plant.type === "palm") {
+    ctx.fillStyle = "#4d3c22";
+    ctx.fillRect(-16, -22, 32, 22);
+    ctx.strokeStyle = "#2f8556";
+    ctx.lineWidth = 3.5;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.quadraticCurveTo(i * 12, -62, i * 26, -68 + Math.abs(i) * 8);
+      ctx.stroke();
+    }
+  } else if (plant.type === "dome") {
+    // Glass specimen bell jar
+    ctx.fillStyle = "#3d321d";
+    ctx.fillRect(-14, -8, 28, 8);
+    ctx.fillStyle = "rgba(130, 220, 175, 0.16)";
+    ctx.strokeStyle = "rgba(212, 180, 106, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, -8, 12, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing specimen inside
+    ctx.fillStyle = "#4cc38a";
+    ctx.beginPath();
+    ctx.arc(0, -14, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawVines() {
+  ctx.strokeStyle = "rgba(63, 163, 108, 0.45)";
+  ctx.lineWidth = 2;
+  for (const vine of conservatoryEnv.vines) {
+    const sway = Math.sin(gameState.elapsedTime * 1.2 + vine.x * 0.01) * 6;
+    ctx.beginPath();
+    ctx.moveTo(vine.x, 0);
+    ctx.quadraticCurveTo(vine.x + sway, vine.length * 0.5, vine.x + sway * 1.4, vine.length);
+    ctx.stroke();
+  }
+}
+
+function render() {
+  if (!ctx) return;
+
+  drawConservatoryBackground();
+  drawVines();
+  drawChasms();
+  drawPlatforms();
+
+  for (const plant of conservatoryEnv.plants) {
+    drawPlant(plant);
+  }
 }
 
 function gameLoop(timestamp) {
