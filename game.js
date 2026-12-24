@@ -40,7 +40,9 @@ const gameState = {
   levelComplete: false,
   levelFailed: false,
   isPaused: false,
-  spores: []
+  spores: [],
+  particles: [],
+  audioCtx: null
 };
 
 const LEVELS = {
@@ -244,6 +246,101 @@ function loadLevel(levelNum) {
   showFeedback(cfg.name, "#d4b46a", 2.0);
 }
 
+function playSound(type) {
+  try {
+    if (!gameState.audioCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      gameState.audioCtx = new AudioCtx();
+    }
+    if (gameState.audioCtx.state === "suspended") {
+      gameState.audioCtx.resume();
+    }
+
+    const ctxAudio = gameState.audioCtx;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+
+    const now = ctxAudio.currentTime;
+    if (type === "select") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } else if (type === "rail") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else if (type === "error") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.linearRampToValueAtTime(130, now + 0.16);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (type === "win") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.1);
+      osc.frequency.setValueAtTime(783.99, now + 0.2);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.start(now);
+      osc.stop(now + 0.42);
+    }
+  } catch (_) {}
+}
+
+function spawnParticles(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = 40 + Math.random() * 90;
+    gameState.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7,
+      color,
+      size: 2 + Math.random() * 2.5
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = gameState.particles.length - 1; i >= 0; i--) {
+    const p = gameState.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      gameState.particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  for (const p of gameState.particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function updateSpores(dt) {
   for (const spore of gameState.spores) {
     spore.x += spore.vx * dt;
@@ -270,6 +367,7 @@ function update(dt) {
 
   if (!gameState.levelComplete && !gameState.levelFailed) {
     updateSpores(dt);
+    updateParticles(dt);
     if (gameState.levelTimer !== null) {
       gameState.levelTimer = Math.max(0, gameState.levelTimer - dt);
       if (gameState.levelTimer <= 0) {
@@ -641,6 +739,8 @@ function createLaserRail() {
   for (const spore of gameState.spores) {
     if (segmentHitsCircle(positive.x, positive.y, negative.x, negative.y, spore.x, spore.y, spore.radius)) {
       gameState.contaminationHits += 1;
+      playSound("error");
+      spawnParticles(spore.x, spore.y, "#b86bff", 12);
       showFeedback("Spore contamination! Wait for spore cloud to drift clear.", "#b86bff", 2.2);
       return false;
     }
@@ -661,6 +761,8 @@ function createLaserRail() {
   gameState.selectedNegativeId = null;
   gameState.selectedNodeId = null;
   gameState.score += 100 * gameState.currentLevel;
+  playSound("rail");
+  spawnParticles((positive.x + negative.x) / 2, (positive.y + negative.y) / 2, "#4cc38a", 16);
   syncNodeSelectionFlags();
   updateTheodoliteAlignment();
   checkLevelCompletion();
@@ -684,6 +786,7 @@ function checkLevelCompletion() {
       } catch (_) {}
     }
     showFeedback(`Level ${gameState.currentLevel} Complete!`, "#4cc38a", 3.0);
+    playSound("win");
   }
 }
 
@@ -712,6 +815,7 @@ function handleCanvasClick(event) {
 
   syncNodeSelectionFlags();
   gameState.selectedNodeId = hit.selected ? hit.id : null;
+  playSound("select");
   updateTheodoliteAlignment();
 }
 
@@ -1055,6 +1159,7 @@ function render() {
   }
 
   drawLaserRails();
+  drawParticles();
   drawSpores();
   drawChargePairStatus();
   drawLevelBadges();
